@@ -21,6 +21,10 @@ The studio's recorded library is indexed in `library/library.json` (media local 
    - **Music**: pick by mood from the library. Edit it, don't just lay it under: place segments so the track's
      entry/hit points (the `notes` track map, or listen) land on the film's cuts and logo. One segment with
      `{ file, from }` is fine for simple films. `bpm` comes from the library entry when it has one.
+   - **Music-first map** (60s+ films): find the track's drop, break and final hit from an RMS envelope + onset
+     analysis, then pick `from`/`offset` so the drop lands on the first feature, the break sits under the longest
+     reading moment and the hit lands on the logo; cut every scene on that track's downbeats. Per-segment `gain`
+     flattens a track whose loud chorus would bury the VO.
    - **Sounds**: every `M.cue(t, type)` plays a recorded variant of that type, aligned so the file's peak lands on
      `t`. `sounds` overrides or adds types for this film (files relative to `audio/`, or `library:…`).
      Types without a recording are dropped and listed — add one (`npm run library -- add <file> --type <t>`,

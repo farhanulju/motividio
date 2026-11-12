@@ -11,6 +11,8 @@ They apply to every film unless the brief explicitly overrides a rule (and says 
 - Assets load before frame 0: images in the DOM, `M.wait(promise)` for anything async, fonts with `display=block`. A frame must never render with a fallback font or a missing image. The runtime enforces this: it loads every font the text uses (even in hidden scenes) and the tools refuse to run on any failed image/font/stylesheet/task, unregistered `<video>`, or page error. Accepted exceptions go in `M.comp({ ignore: [...] })`.
 - Eases are checked: an unknown name or a factory passed as an ease (`M.ease.spring`) throws. Use `'spring(0.4)'` / `'bezier(…)'` strings or call the factory.
 - `<video>` inside a comp goes through `M.video(el, start)` so it is frame-seeked, never played.
+- Inline SVG repeated across scenes (a logo or character per scene) gets unique ids for its gradients, clips and filters: `url(#id)` resolves to the first copy, which paints nothing while its scene is hidden. The runtime refuses duplicates that are referenced (`svg-id`).
+- No `will-change: transform` on elements that rescale a lot: Chrome reuses a raster made at another frame's scale, so the pixels depend on render order (`verify` flags it).
 - Layout in units of `--u` (1px at 1080p) so formats scale; check every format in `formats` before delivery.
 - Never ship without looking: `npm run stills` before `npm run render`, and read the contact sheet.
 - `npm run verify` before every final render: it catches values leaking between frames, which parallel workers and resume would turn into glitches.

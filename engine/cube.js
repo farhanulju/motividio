@@ -13,11 +13,17 @@
  *   c.play([...scramble, ...Cube3D.invert(scramble)], scramble.length + k)
  *
  * Extras: c.jam(layerMove, amount) wobbles a stuck layer; c.cubie(i) returns a cubie element (to pop it out).
+ * style 'academy' = CubeNation Academy's flat cube (black body, full-strength stickers, no light); its
+ * play opt mask(cubie, stickerFace) → 0..1 greys a sticker out, e.g. only yellow stickers for an OLL step.
+ * play opts: dim(cubie, i) → 0..1 out of focus (negative highlights); offset(cubie, pos, i) → [dx,dy,dz]
+ * pitches (split layers apart by current pos); c.state = positions after the last play; c.light(v) re-aims the light.
  */
 (function () {
   'use strict';
   const M = window.M;
   const COLORS = { U: '#f6f4ee', D: '#ffd23f', F: '#18b85a', B: '#1f5fe0', R: '#e5322d', L: '#ff8a1f' };
+  /** CubeNation Academy's grey for stickers a step leaves out (Tailwind stone-400) */
+  const MASK_GREY = '#a8a29e';
   // math coords: x right, y up, z toward viewer (right-handed)
   const MOVES = {
     R: ['x', 1, -1], L: ['x', -1, 1], U: ['y', 1, -1], D: ['y', -1, 1], F: ['z', 1, -1], B: ['z', -1, 1],
@@ -86,10 +92,18 @@
       for (const [name, tf, n] of FACES) {
         const f = document.createElement('div');
         const isOuter = (n[0] && n[0] === x) || (n[1] && n[1] === y) || (n[2] && n[2] === z);
-        const rad = cs * 0.14;
+        const rad = style === 'academy' ? 0 : cs * 0.14;
         f.style.cssText = `position:absolute;inset:0;transform:${tf.replace('H', H + 'px')};backface-visibility:hidden;border-radius:${rad}px;`;
+        let sticker = null;
         if (isOuter) {
-          if (style === 'stickerless') {
+          if (style === 'academy') {
+            // CubeNation Academy's cube (store utils/learnCube3d.js): black body, flat full-strength
+            // stickers, no lighting — a sticker inset 6% with a 20% corner radius
+            f.style.background = base;
+            sticker = document.createElement('div');
+            sticker.style.cssText = `position:absolute;inset:${cs * 0.06}px;border-radius:${cs * 0.2}px;background:${C[name]}`;
+            f.appendChild(sticker);
+          } else if (style === 'stickerless') {
             f.style.background = C[name];
             f.style.boxShadow = `inset 0 0 0 ${cs * 0.03}px rgba(0,0,0,.18), inset ${cs * 0.05}px ${cs * 0.06}px ${cs * 0.12}px rgba(255,255,255,.18)`;
           } else {
@@ -100,7 +114,7 @@
           }
         } else f.style.background = base;
         d.appendChild(f);
-        faces.push({ el: f, n, outer: isOuter });
+        faces.push({ el: f, n, outer: isOuter, name, sticker, colour: C[name] });
       }
       root.appendChild(d);
       cubies.push({ el: d, home: [x, y, z], faces });
@@ -108,9 +122,14 @@
     (parent ? M.$(parent) : M.stage()).appendChild(outer);
 
     let world = ID, poseV = {};
-    const L = (() => { const l = Math.hypot(...light); return light.map((v) => v / l); })();
+    const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+    let L = norm(light);
     const api = {
       el: outer, root, cubies, size,
+      /** per-piece state after the last play(): [{ p: [x,y,z] current position, R: 3×3 rotation }] by cubie index */
+      state: null,
+      /** change the light direction (math coords, toward the light) — set it every frame you rely on it */
+      light(v) { L = norm(v); return api; },
       /** whole-cube placement: x,y = center in parent px; rx, ry, rz in deg; s scale; o opacity */
       pose({ x = 0, y = 0, rx = -28, ry = -40, rz = 0, s = 1, o = 1 } = {}) {
         poseV = { x, y, rx, ry, rz, s };
@@ -143,10 +162,13 @@
         for (let i = 0; i < nFull; i++) apply(moves[i], 1);
         if (nFull < moves.length && k > nFull) apply(moves[nFull], ease(k - nFull));
         if (opts.jam) apply(opts.jam.move, opts.jam.amount); // partial wobble of a stuck layer
+        api.state = state;
         state.forEach((s, i) => {
           const c = cubies[i];
           let p = s.p, R = s.R, extra = '';
           if (opts.explode) p = p.map((v) => v * (1 + opts.explode));
+          // offset(cubie, currentPos) → [dx,dy,dz] in cubie pitches (e.g. split the layers apart by current y)
+          if (opts.offset) { const o = opts.offset(c, s.p, i); if (o) p = p.map((v, j) => v + (o[j] || 0)); }
           if (opts.popped && opts.popped.index === i) {
             const q = opts.popped;
             extra = ` translate3d(${q.x || 0}px,${-(q.y || 0)}px,${q.z || 0}px) rotateX(${q.rx || 0}deg) rotateY(${q.ry || 0}deg)`;
@@ -157,10 +179,22 @@
           c.el.style.transform = (extra ? extra + ' ' : '') + `matrix3d(${m.map((v) => +v.toFixed(5)).join(',')})`;
           // lighting per outer face
           const WR = mul(world, R);
+          // dim(cubie, i) → focus amount: 0 normal, 1 = greyed out of focus, negative = brighter (highlight)
+          const dm = opts.dim ? opts.dim(c, i) || 0 : 0;
+          const bMul = 1 - 0.42 * Math.max(0, dm) - 0.6 * Math.min(0, dm), sat = 1 - 0.8 * Math.max(0, dm);
+          if (style === 'academy') {
+            // flat look: no light. mask(cubie, faceName) → 0..1 fades that sticker to Academy's mask grey
+            for (const f of c.faces) {
+              if (!f.sticker) continue;
+              const mk = opts.mask ? opts.mask(c, f.name, i) || 0 : 0;
+              f.sticker.style.background = mk <= 0 ? f.colour : mk >= 1 ? MASK_GREY : M.mixColor(f.colour, MASK_GREY, mk);
+            }
+            return;
+          }
           for (const f of c.faces) {
             const n = mv(WR, f.n);
             const d = n[0] * L[0] + n[1] * L[1] + n[2] * L[2];
-            f.el.style.filter = `brightness(${(0.62 + 0.5 * Math.max(0, d)).toFixed(3)})`;
+            f.el.style.filter = `brightness(${((0.62 + 0.5 * Math.max(0, d)) * bMul).toFixed(3)}) saturate(${sat.toFixed(3)})`;
           }
         });
         return api;

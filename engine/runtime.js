@@ -366,8 +366,19 @@
     const dur = isFinite(el.duration) ? el.duration : 1e9;
     const target = clamp((t - v.start) * v.rate, 0, Math.max(0, dur - 0.001));
     if (Math.abs(el.currentTime - target) < 1e-4) return Promise.resolve();
+    // 'seeked' can fire before the new frame reaches the compositor: after a long jump the screenshot then shows the
+    // frame from the previous seek (verify caught this on op-qbo-sales-review). Wait for the frame to be presented.
     return new Promise((r) => {
-      el.addEventListener('seeked', r, { once: true });
+      let done = false;
+      const finish = () => { if (!done) { done = true; r(); } };
+      if (typeof el.requestVideoFrameCallback === 'function') {
+        el.addEventListener('seeked', () => {
+          el.requestVideoFrameCallback(() => requestAnimationFrame(() => finish()));
+          setTimeout(finish, 400);
+        }, { once: true });
+      } else {
+        el.addEventListener('seeked', finish, { once: true });
+      }
       el.currentTime = target;
     });
   }
@@ -477,6 +488,18 @@
     }
   }
 
+  // url(#id) / href="#id" resolve to the FIRST element with that id. Repeated inline SVG (one plane per scene) that
+  // shares gradient/clip/filter ids paints nothing once the first copy sits in a hidden (display:none) scene.
+  function checkIds() {
+    const count = new Map();
+    for (const el of document.querySelectorAll('[id]')) count.set(el.id, (count.get(el.id) || 0) + 1);
+    const used = new Set();
+    for (const el of document.querySelectorAll('[fill],[stroke],[clip-path],[filter],[mask],[style],[href],[*|href]')) {
+      for (const a of el.attributes) for (const m of a.value.matchAll(/url\(\s*['"]?#([^'")\s]+)|^#([\w-]+)$/g)) used.add(m[1] || m[2]);
+    }
+    for (const [id, n] of count) if (n > 1 && used.has(id)) problem('svg-id', `#${id} is defined ${n} times and referenced by url(#${id}); references resolve to the first copy — give each copy its own id`);
+  }
+
   window.__problems = () => M._problems.slice();
   window.__ready = new Promise((resolve) => {
     const boot = async () => {
@@ -485,6 +508,7 @@
         await settleTasks();
         await loadFonts();
         await loadImages();
+        checkIds();
         await M.seek(0);
       } catch (e) {
         problem('boot', e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e));

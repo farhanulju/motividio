@@ -173,7 +173,15 @@ function levels(vo, audioDir, bedFile, voFile, outFile, report) {
   return { worst, low };
 }
 
+/** The film's mix gains from audio/score.json → gain — the ones `npm run score` mixes with. `mix` and `levels`
+ *  default to them so a re-mix after a VO change keeps the same bed (they used to fall back to music 0.8). */
+export function scoreGains(dir) {
+  const f = path.join(dir, 'audio', 'score.json');
+  return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).gain || {} : {};
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const a = args();
-  await mix(projectDir(a._[0]), { lufs: a.lufs && +a.lufs, music: a.music, sfx: a.sfx, vo: a.vo, voxfx: a.voxfx, voAt: a['vo-at'], sfxDuck: !a['no-sfx-duck'], report: !!a.report });
+  const dir = projectDir(a._[0]), g = scoreGains(dir);
+  await mix(dir, { lufs: a.lufs && +a.lufs, music: a.music ?? g.music, sfx: a.sfx ?? g.sfx, vo: a.vo, voxfx: a.voxfx ?? g.voxfx, voAt: a['vo-at'], sfxDuck: !a['no-sfx-duck'], report: !!a.report });
 }

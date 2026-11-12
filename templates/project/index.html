@@ -20,6 +20,7 @@
     --u: calc(var(--H) / 1080);           /* 1 unit = 1px at 1080p height; scales across formats */
   }
   [data-format="9x16"] { --u: calc(var(--W) / 1080); }
+  #stage *, #stage *::before, #stage *::after { box-sizing: border-box; }  /* width = the box you see; padding never pushes a card off-frame */
   #stage { font-family: var(--display); color: var(--ink); background: var(--bg); }
   .layer { position: absolute; inset: 0; }
   .center { display: grid; place-items: center; }

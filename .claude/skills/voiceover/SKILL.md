@@ -24,5 +24,9 @@ description: Write and generate a voice-over with Fish Audio (REST API with mode
 - Picture follows voice: retime scenes so each line's visual lands 0.1–0.2s **before** the line. Leave ≥ 0.25s between lines.
 - `npm run mix -- projects/<p>` (or re-run `score`) → music ducks under VO, master −14 LUFS.
 - Listen-check by rendering a `--fast` draft; fix mispronunciations with spelling hints or rephrasing.
+- **Transcribe, don't trust your ears alone**: run faster-whisper (`pip install faster-whisper`, model `small.en`)
+  on the raw TTS lines *and* on the mixed draft MP4, and diff both against the script. A word the raw line has but
+  the mix loses means an SFX transient on a first syllable or a bed that is too loud there; a word wrong in both is
+  a pronunciation fix (e.g. say "item number" instead of "SKU").
 
 Usage notes: TTS uses the free s2.1-pro-free developer model; image/video generation must be quoted and approved first.
