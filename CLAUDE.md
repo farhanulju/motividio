@@ -27,6 +27,8 @@ Before starting any film, read: `studio/learnings.md` (taste memory), `studio/po
 | `engine/kit.js` | motion primitives: `K.cursor/type/count/draw/check/morph/swap/camera/textIn/textOut/grain/progress/bars` |
 | `engine/stage3d.js` | `stage3d()` — deterministic three.js stage: renderer, env light, `load` (blocks frame 0), `clip` (animation pinned to t), `frame`, skip-draw during the cue sweep |
 | `engine/cube.js` | `Cube3D` — a real CSS-3D 3×3 Rubik's cube driven by move notation (scramble/invert/jam/pop, lighting) |
+| `engine/puzzles.js` | pure models of every WCA puzzle + FTO (`Puzzles.make('444'\|'pyram'\|'skewb'\|'minx'\|'sq1'\|'clock'\|'fto'…)`): notation, simulate to a fractional k, invert, facelets; Node: `engine/lib/puzzle-sim.mjs`. Cross-checked against csTimer's nets in `tests/puzzles.test.mjs` |
+| `engine/puzzle3d.js` | `Puzzle3D.create({ puzzle, parent, size })` — three.js renderer in the CubeNation Academy look (black body, flat stickers, `mask` → #a8a29e), seekable `play(moves, k)`, orbit `pose()`; approval cards in `projects/puzzle-gallery` |
 | `engine/*.mjs` | CLI tools (below) |
 | `engine/audio/` | `score.mjs` (music+SFX+beats), `sfx.mjs` (sampler + legacy synth SFX), `mix.mjs` (ducking, two-pass −14 LUFS, VO level check), `levels.mjs`, `tts-fish.mjs` (Fish Audio REST, s2.1-pro-free) |
 | `library/` | recorded sound library: `library.json` (committed index: cue type → recordings, music with mood/bpm/track map, source + license); media files local only |

@@ -21,7 +21,7 @@
     "levels": "node engine/audio/levels.mjs",
     "library": "node engine/library.mjs",
     "qa": "node engine/qa.mjs",
-    "test": "node --test tests/runtime.test.mjs tests/engine.test.mjs",
+    "test": "node --test tests/runtime.test.mjs tests/engine.test.mjs tests/puzzles.test.mjs",
     "test:smoke": "node tests/smoke.mjs"
   },
   "devDependencies": {
