@@ -87,7 +87,12 @@ export async function launch() {
   } catch {
     die('playwright not installed — run: npm install && npx playwright install chromium');
   }
-  return chromium.launch({ args: ['--disable-web-security', '--autoplay-policy=no-user-gesture-required', '--font-render-hinting=none'] });
+  // Draw frames on the real GPU (ANGLE D3D11) instead of headless software rendering: ~2× faster renders on the
+  // studio PC, ~10× for WebGL comps. On by default on Windows; MOTIVIDIO_GPU=0 turns it off, =1 forces it elsewhere.
+  const gpuEnv = process.env.MOTIVIDIO_GPU;
+  const useGpu = gpuEnv === '1' || (gpuEnv !== '0' && process.platform === 'win32');
+  const gpu = useGpu ? ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] : [];
+  return chromium.launch({ args: ['--disable-web-security', '--autoplay-policy=no-user-gesture-required', '--font-render-hinting=none', ...gpu] });
 }
 
 /** A composition that can't render correctly: missing assets/fonts, page errors. Message lists every problem. */

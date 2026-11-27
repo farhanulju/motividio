@@ -16,7 +16,7 @@
  *   - Fail loud: missing images/fonts/stylesheets or page errors stop the render (--allow-errors overrides).
  *
  * Outputs — a delivered file is never overwritten:
- *   final  out/<name>[-<format>].mp4, else the next free -v2, -v3 … (--overwrite replaces)
+ *   final  out/<name>[-<format>].mp4 (the suffix is left off only for a 16x9-only comp), else the next free -v2, -v3 … (--overwrite replaces)
  *   draft  out/draft/<name>[-<format>].mp4 for --fast or a --from/--to range (replaced freely)
  * Each output gets a .json manifest beside it: input hashes, settings, git commit, tool versions,
  * ffprobe of the result and its loudness.
@@ -95,7 +95,7 @@ async function renderFormat(format, base, inputs, nFormats) {
 
   // decide the output path first, so a refusal costs nothing
   const outDir = path.join(dir, 'out');
-  const suffix = nFormats > 1 || format !== '16x9' ? `-${format}` : '';
+  const suffix = nFormats > 1 || (comp.formats || []).length > 1 || format !== '16x9' ? `-${format}` : '';   // a multi-format comp always names the format, even rendered one at a time
   let out;
   if (a.out && nFormats === 1) {
     out = path.resolve(a.out);

@@ -12,6 +12,21 @@
  *   // a real solve of a scramble: Cube3D.invert(scramble) — play scramble fully then the inverse.
  *   c.play([...scramble, ...Cube3D.invert(scramble)], scramble.length + k)
  *
+ * Whole-cube rotations x, y, z (with ' and 2) turn every cubie, exactly as a cuber regrips: x follows R, y follows U,
+ * z follows F. Moves are always read from the viewer's side: after "y", "R" turns whatever face is now on the right.
+ * So to reach another slot, play "y" (the cube turns in the hands) and keep the camera in front; never orbit to it.
+ *
+ * Notation guard: pass play(..., { notation: true }) on every frame that shows move notation (chips, captions).
+ * If the camera is not in the front view then (F toward the viewer, R on the right, U on top, each within 60°),
+ * the frame throws, so stills/verify/render refuse: from the back or side the viewer would read R as L.
+ *
+ * Node: engine/lib/cube-sim.mjs loads this file for its pure helpers: Cube3D.simulate (the exact state play()
+ * draws), Cube3D.orientation + Cube3D.solvedPiece (solved relative to the centres, so rotations don't count),
+ * Cube3D.isFront(pose).
+ *
+ * c.project([x,y,z]) → screen { x, y, z, f } of a point on/around the cube (cubie pitches, math coords) — pin arrows and
+ * face labels to it (the R face centre is [1.5, 0, 0]).
+ *
  * Extras: c.jam(layerMove, amount) wobbles a stuck layer; c.cubie(i) returns a cubie element (to pop it out).
  * style 'academy' = CubeNation Academy's flat cube (black body, full-strength stickers, no light); its
  * play opt mask(cubie, stickerFace) → 0..1 greys a sticker out, e.g. only yellow stickers for an OLL step.
@@ -25,9 +40,11 @@
   /** CubeNation Academy's grey for stickers a step leaves out (Tailwind stone-400) */
   const MASK_GREY = '#a8a29e';
   // math coords: x right, y up, z toward viewer (right-handed)
+  // [axis, layer (null = the whole cube), direction]
   const MOVES = {
     R: ['x', 1, -1], L: ['x', -1, 1], U: ['y', 1, -1], D: ['y', -1, 1], F: ['z', 1, -1], B: ['z', -1, 1],
     M: ['x', 0, 1], E: ['y', 0, 1], S: ['z', 0, -1],
+    x: ['x', null, -1], y: ['y', null, -1], z: ['z', null, -1],
   };
   const rot = (axis, a) => {
     const c = Math.cos(a), s = Math.sin(a);
@@ -49,7 +66,8 @@
   function parse(str) {
     return str.trim().split(/\s+/).filter(Boolean).map((tok) => {
       const face = tok[0];
-      const turns = tok.includes('2') ? 2 : tok.includes("'") ? -1 : 1;
+      if (!MOVES[face] || !/^.(2|'|’|2'|2’)?$/.test(tok)) throw new Error(`Cube3D.parse: unknown move "${tok}" (use R L U D F B, M E S, x y z with ' or 2)`);
+      const turns = tok.includes('2') ? 2 : /['’]/.test(tok) ? -1 : 1;
       return { face, turns, tok };
     });
   }
@@ -66,6 +84,58 @@
     }
     out.forEach((m) => (m.tok = m.face + (m.turns === 2 ? '2' : m.turns === -1 ? "'" : '')));
     return out;
+  }
+
+  /**
+   * Pure cubie state after playing moves up to progress k (float; the partial move eased by `ease`).
+   * → [{ home, p: current position, R: rotation }] in cubie order x,y,z = -1..1 (the order create() builds).
+   * Face moves pick their layer from each cubie's CURRENT position, so they act on whatever face is in that place.
+   */
+  function simulate(moves, k = moves.length, { ease = (p) => p, jam } = {}) {
+    const state = [];
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) state.push({ home: [x, y, z], p: [x, y, z], R: ID });
+    const nFull = Math.max(0, Math.min(moves.length, Math.floor(k)));
+    const apply = (m, frac) => {
+      const def = MOVES[m.face];
+      if (!def) throw new Error(`Cube3D: unknown move "${m.tok || m.face}"`);
+      const [axis, layer, dir] = def;
+      const ai = { x: 0, y: 1, z: 2 }[axis];
+      const Rm = rot(axis, dir * m.turns * (Math.PI / 2) * frac);
+      for (const s of state) {
+        if (layer !== null && Math.round(s.p[ai]) !== layer) continue;
+        s.p = mv(Rm, s.p); s.R = mul(Rm, s.R);
+        if (frac === 1) { s.p = s.p.map(Math.round); s.R = snap(s.R); }
+      }
+    };
+    for (let i = 0; i < nFull; i++) apply(moves[i], 1);
+    if (nFull < moves.length && k > nFull) apply(moves[nFull], ease(k - nFull));
+    if (jam) apply(jam.move, jam.amount); // partial wobble of a stuck layer
+    return state;
+  }
+  const eqv = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+  /** how the whole cube is held now: columns = where the R, U and F centres sit (a pure rotation) */
+  function orientation(state) {
+    const at = (h) => state.find((s) => eqv(s.home, h)).p.map(Math.round);
+    const r = at([1, 0, 0]), u = at([0, 1, 0]), f = at([0, 0, 1]);
+    return [r[0], u[0], f[0], r[1], u[1], f[1], r[2], u[2], f[2]].map((v) => v || 0);
+  }
+  /** is this cubie solved relative to the centres? (whole-cube rotations don't count; a centre's spin is invisible) */
+  function solvedPiece(s, G = ID) {
+    if (!eqv(s.p, mv(G, s.home))) return false;
+    return s.home.filter((v) => v).length < 2 || eqv(s.R, G);
+  }
+  /** the camera sees the cube from the front: F toward the viewer, R on the right, U on top, each within `deg` */
+  function isFront({ rx = -28, ry = -40, rz = 0 } = {}, deg = 60) {
+    const r = Math.PI / 180, w = mul(mul(rot('x', -rx * r), rot('y', ry * r)), rot('z', -rz * r));
+    const c = Math.cos(deg * r) - 1e-9;
+    return mv(w, [0, 0, 1])[2] >= c && mv(w, [1, 0, 0])[0] >= c && mv(w, [0, 1, 0])[1] >= c;
+  }
+  const wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+  function assertFront(pose, t) {
+    if (isFront(pose)) return;
+    throw new Error(`Cube3D: move notation is on screen${t != null ? ` at ${(+t).toFixed(2)}s` : ''} but the camera is not in front `
+      + `(rx ${pose.rx}, ry ${pose.ry} = ${+wrap(pose.ry).toFixed(1)} deg, rz ${pose.rz || 0}), so the viewer would read R as L. `
+      + 'Keep the camera in front and turn the cube with y / x / z instead of orbiting.');
   }
 
   const FACES = [ // name, css transform, home normal (math)
@@ -121,7 +191,7 @@
     }
     (parent ? M.$(parent) : M.stage()).appendChild(outer);
 
-    let world = ID, poseV = {};
+    let world = ID, poseV = { x: 0, y: 0, rx: -28, ry: -40, rz: 0, s: 1 }, notationFrame = -1;
     const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
     let L = norm(light);
     const api = {
@@ -136,32 +206,19 @@
         outer.style.transform = `translate(${x}px,${y}px)`; // perspective vanishes at the cube's own center
         root.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale3d(${s},${s},${s})`;
         outer.style.opacity = o;
+        if (notationFrame === M.frame) assertFront(poseV, M.t); // pose set after a notation play() in this frame
         // world rotation in math coords for lighting (css y is down → negate x/z angles)
         const r = Math.PI / 180;
         world = mul(mul(rot('x', -rx * r), rot('y', ry * r)), rot('z', -rz * r));
         return api;
       },
       /**
-       * play moves up to progress k. opts: { ease, jam: {move, amount}, explode: 0..1, popped: {index, x,y,z,rx,ry} }
+       * play moves up to progress k. opts: { ease, jam: {move, amount}, explode: 0..1, popped: {index, x,y,z,rx,ry},
+       * notation: true while move notation is on screen (throws unless the camera is in front; see the header) }
        */
       play(moves, k = 0, opts = {}) {
-        const ease = M.easeFn(opts.ease || 'inOutQuad');
-        const state = cubies.map((c) => ({ p: c.home.slice(), R: ID }));
-        const nFull = Math.max(0, Math.min(moves.length, Math.floor(k)));
-        const apply = (m, frac) => {
-          const def = MOVES[m.face]; if (!def) return;
-          const [axis, layer, dir] = def;
-          const ai = { x: 0, y: 1, z: 2 }[axis];
-          const Rm = rot(axis, dir * m.turns * (Math.PI / 2) * frac);
-          for (const s of state) {
-            if (Math.round(s.p[ai]) !== layer) continue;
-            s.p = mv(Rm, s.p); s.R = mul(Rm, s.R);
-            if (frac === 1) { s.p = s.p.map(Math.round); s.R = snap(s.R); }
-          }
-        };
-        for (let i = 0; i < nFull; i++) apply(moves[i], 1);
-        if (nFull < moves.length && k > nFull) apply(moves[nFull], ease(k - nFull));
-        if (opts.jam) apply(opts.jam.move, opts.jam.amount); // partial wobble of a stuck layer
+        if (opts.notation) { notationFrame = M.frame; assertFront(poseV, M.t); } else if (notationFrame === M.frame) notationFrame = -1;
+        const state = simulate(moves, k, { ease: M.easeFn(opts.ease || 'inOutQuad'), jam: opts.jam });
         api.state = state;
         state.forEach((s, i) => {
           const c = cubies[i];
@@ -199,6 +256,23 @@
         });
         return api;
       },
+      /**
+       * where a point on/around the cube lands on screen, for arrows and labels pinned to it: q in math coords and
+       * cubie pitches (x right, y up, z toward the viewer; the R face centre is [1.5, 0, 0]) → { x, y } in the parent's
+       * px plus z (toward the viewer) and f (perspective scale). Uses the last pose().
+       */
+      project(q) {
+        const r = Math.PI / 180, { rx, ry, rz = 0, s = 1 } = poseV;
+        let v = [q[0] * pitch * s, -q[1] * pitch * s, q[2] * pitch * s];             // css coords (y down)
+        const cz = Math.cos(rz * r), sz = Math.sin(rz * r);
+        v = [cz * v[0] - sz * v[1], sz * v[0] + cz * v[1], v[2]];
+        const cy = Math.cos(ry * r), sy = Math.sin(ry * r);
+        v = [cy * v[0] + sy * v[2], v[1], -sy * v[0] + cy * v[2]];
+        const cx = Math.cos(rx * r), sx = Math.sin(rx * r);
+        v = [v[0], cx * v[1] - sx * v[2], sx * v[1] + cx * v[2]];
+        const f = perspective / (perspective - v[2]);
+        return { x: poseV.x + v[0] * f, y: poseV.y + v[1] * f, z: v[2], f };
+      },
       /** which cubie index sits at home position [x,y,z] */
       index(x, y, z) { return cubies.findIndex((c) => c.home[0] === x && c.home[1] === y && c.home[2] === z); },
     };
@@ -207,5 +281,5 @@
     return api;
   }
 
-  window.Cube3D = { create, parse, invert, scramble, COLORS };
+  window.Cube3D = { create, parse, invert, scramble, simulate, orientation, solvedPiece, isFront, MOVES, COLORS };
 })();
