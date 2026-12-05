@@ -12,7 +12,7 @@ They apply to every film unless the brief explicitly overrides a rule (and says 
 - Eases are checked: an unknown name or a factory passed as an ease (`M.ease.spring`) throws. Use `'spring(0.4)'` / `'bezier(…)'` strings or call the factory.
 - `<video>` inside a comp goes through `M.video(el, start)` so it is frame-seeked, never played.
 - Inline SVG repeated across scenes (a logo or character per scene) gets unique ids for its gradients, clips and filters: `url(#id)` resolves to the first copy, which paints nothing while its scene is hidden. The runtime refuses duplicates that are referenced (`svg-id`).
-- No `will-change: transform` on elements that rescale a lot: Chrome reuses a raster made at another frame's scale, so the pixels depend on render order (`verify` flags it).
+- No `will-change: transform` on elements that rescale a lot: Chrome reuses a raster made at another frame's scale, so the pixels depend on render order (`verify` flags it). The same happens without `will-change` to letters that were stretched or spun in other frames: give anything at rest `transform: none`, not an identity transform (`engine/type.js` does).
 - Layout in units of `--u` (1px at 1080p) so formats scale; check every format in `formats` before delivery.
 - Never ship without looking: `npm run stills` before `npm run render`, and read the contact sheet.
 - `npm run verify` before every final render: it catches values leaking between frames, which parallel workers and resume would turn into glitches.
@@ -38,6 +38,19 @@ Do instead:
 - ✔ Shot rhythm varies: e.g. 2s – 1s – 1s – 0.5s – 0.5s – 3s hold. Accelerate into the payoff.
 - ✔ One idea per moment. If the viewer must read, give them time; if they must feel, cut on the beat.
 
+Energy and continuity (full reasoning and numbers: `studio/storytelling.md`; the moves: `studio/effects.md`):
+- ✔ **Each beat grows out of the last.** Something carries across every transition (word → pill → photo → grid); a
+  morph visibly turns A's content into B's. Never cut to an unrelated layout.
+- ✔ **The camera never parks.** Scenes live in a world container moved by `K.camera`: ≥ 2–5% drift per shot; transitions
+  move the whole world. Long beats are not still beats: keep a drift and something small alive while the viewer reads.
+- ✔ **Text moves as letters and words** (`engine/type.js`); things leave by moving, not by fading in place.
+- ✔ Grids, walls and lists run off ≥ 3 edges; screens are cropped full (UI text ~26–30 px at 1080p); every scene has a
+  designed backdrop (full-bleed colour, photography, or a wall of real things).
+- ✔ **Restrain decoration, never motion:** screen shake ≤ 2 (with a physical cause), 2–3 deliberate angles (a group
+  shares one), per-letter jiggle ≤ 2, gradients only to guide the eye, blur only on fast moves.
+- ✖ AI-generated stills of people (faces, figures, hands). Tell a person's story through their things, places and screens;
+  real footage or a rigged 3D character are fine.
+
 ## 3. Sound — picture and sound are one timeline
 - Default: 120 BPM (beat = 0.5s, bar = 2s). Cuts, morphs and text slams land on beats; big hits on downbeats.
 - Recorded sound first: cues play recordings from `library/` (aligned on each file's peak) and music is an edit of a recorded track, cut so its entries and hits land on the picture. No synthesized music or UI sounds (cube turns excepted).
@@ -52,5 +65,8 @@ Do instead:
 2. **Gate 2 — beat grid**: `shotlist.md` table approved **before writing animation code** (unless the user said "just go").
 3. **Style frames**: build the comp, `npm run stills -- <p> --scenes`, Read the contact sheet + key stills. Fix anything generic before animating further.
 4. **Draft**: `npm run stills -- <p> --every 0.25` around transitions to check motion; then `npm run render -- <p> --fast`.
+   Gates before showing anyone: `npm run motion -- <p>` PASS (avg ≥ 12% screen change per 0.1 s, still ≤ 20%, no hold
+   > 1 s; `--pace story` relaxes the average to 8% for voice-led films with reading time) and `npm run overlap -- <p>` ✔
+   (no readable text on text or under another element for ≥ 0.3 s).
 5. **Critique**: score with `templates/critique.md` (save as `projects/<p>/critique-<n>.md`). Fix the lowest axis first. Repeat until every axis ≥ 8 or 4 rounds, then `npm run verify` (each format), the final render (no `--fast`) for every format, and `npm run qa`.
 6. **Learn** (every project end, no exceptions): fill `learn.json` → `npm run learn -- record projects/<p>` (ledger + reward + learnings line + policy). Fix generic mistakes in the repo itself. From 100 episodes on, `studio/policy.md` is ACTIVE and steers technique choice.

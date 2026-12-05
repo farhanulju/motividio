@@ -18,6 +18,8 @@
     "vox": "node engine/audio/vox.mjs",
     "learn": "node engine/learn.mjs",
     "verify": "node engine/verify.mjs",
+    "motion": "node engine/motion.mjs",
+    "overlap": "node engine/overlap.mjs",
     "levels": "node engine/audio/levels.mjs",
     "library": "node engine/library.mjs",
     "qa": "node engine/qa.mjs",

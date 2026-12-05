@@ -14,7 +14,7 @@ intake → brand kit → reference grammar → director's brief → beat grid ga
 score → critique loop → render → deliver → learn. Sub-skills: `brand-kit`, `reference-style`,
 `voiceover`, `score-to-beat`, `critique-loop`.
 
-Before starting any film, read: `studio/learnings.md` (taste memory), `studio/policy.md` (what the ledger says works) and, if a brand is named,
+Before starting any film, read: `studio/learnings.md` (taste memory), `studio/policy.md` (what the ledger says works), `studio/storytelling.md` (how a film hooks and holds) and, if a brand is named,
 `brands/<slug>/brand.md` (brand memory). If that brand file exists, reuse it — don't re-research.
 
 ## The rules (always in force)
@@ -24,7 +24,8 @@ Before starting any film, read: `studio/learnings.md` (taste memory), `studio/po
 | Path | What |
 |---|---|
 | `engine/runtime.js` | in-page timeline: `M.comp/scene/on/tw/keys/stagger/ease/split/set/cue/beat/video/rand` |
-| `engine/kit.js` | motion primitives: `K.cursor/type/count/draw/check/morph/swap/camera/textIn/textOut/grain/progress/bars` |
+| `engine/kit.js` | motion primitives: `K.cursor/type/count/draw/check/morph/swap/camera/shake/textIn/textOut/grain/progress/bars` (`K.camera` tilts the world with `rx/ry`; `M.set` takes 3D `rx ry tz persp origin mask`) |
+| `engine/type.js` | letter-level kinetic type: `TYPE.split/line/board/scramble/wordsIn/jiggle/fall/rise` (letter swap, split-flap, decode, words from every side, jiggle settle, peel-and-fall, masked rise) |
 | `engine/stage3d.js` | `stage3d()` — deterministic three.js stage: renderer, env light, `load` (blocks frame 0), `clip` (animation pinned to t), `frame`, skip-draw during the cue sweep |
 | `engine/cube.js` | `Cube3D` — a real CSS-3D 3×3 Rubik's cube driven by move notation (scramble/invert/jam/pop, lighting) |
 | `engine/puzzles.js` | pure models of every WCA puzzle + FTO (`Puzzles.make('444'\|'pyram'\|'skewb'\|'minx'\|'sq1'\|'clock'\|'fto'…)`): notation, simulate to a fractional k, invert, facelets; Node: `engine/lib/puzzle-sim.mjs`. Cross-checked against csTimer's nets in `tests/puzzles.test.mjs` |
@@ -33,7 +34,7 @@ Before starting any film, read: `studio/learnings.md` (taste memory), `studio/po
 | `engine/audio/` | `score.mjs` (music+SFX+beats), `sfx.mjs` (sampler + legacy synth SFX), `mix.mjs` (ducking, two-pass −14 LUFS, VO level check), `levels.mjs`, `tts-fish.mjs` (Fish Audio REST, s2.1-pro-free) |
 | `library/` | recorded sound library: `library.json` (committed index: cue type → recordings, music with mood/bpm/track map, source + license); media files local only |
 | `tests/` | `npm test` (unit), `npm run test:smoke` (stills → verify → render on `_demo`); CI runs both |
-| `studio/` | motion-rules, playbooks (genres), spec-list (component timings), prompt-library, learnings, ledger.jsonl + policy.md (learning loop) |
+| `studio/` | motion-rules, **storytelling** (story, hooks, pace, continuity, restraint), **effects** (the motion toolbox with values + reference recipes), playbooks (genres), spec-list (component timings), prompt-library, learnings, ledger.jsonl + policy.md (learning loop) |
 | `templates/` | director-brief, shotlist (beat grid), style-guide, brand, critique, project starter |
 | `brands/<slug>/` | brand memory: brand.md, screens/, logos/, extracted.json, characters/ |
 | `references/<slug>/` | reference videos: source.mp4, frames/, sheet-*.jpg, cuts.json, style-guide.md |
@@ -55,6 +56,8 @@ Before starting any film, read: `studio/learnings.md` (taste memory), `studio/po
 | `capture <url> --brand <slug> [--pages /,/pricing] [--mobile]` | brand screenshots, logos, colors, fonts |
 | `levels projects/<slug>` | every VO phrase's dB over the bed (target ≥ 6) → `audio/levels.json` |
 | `library list \| scan \| add <file> --type <t>` | the recorded sound library (cue types, music tracks, peaks, licenses) |
+| `motion projects/<slug> [--pace fast\|story] [--format f] [--end-card s]` or `motion <file.mp4>` | motion meter: % of screen changing per 0.1 s, % still, longest hold, the still stretches. Gate: avg ≥ 12% (story ≥ 8%), still ≤ 20%, no hold > 1 s. Run it on a reference MP4 to learn its energy |
+| `overlap projects/<slug> [--format f]` | flags readable text on other text or under another element for ≥ 0.3 s (intended overlays carry `data-overlay`) |
 | `qa projects/<slug>` | delivery QA on the final renders: format/fps/duration/codec/audio (errors), loudness, dead holds, black gaps, VO levels, staleness, safe areas (warnings) |
 | `learn record projects/<slug>` | end-of-project episode: `learn.json` + critiques → `studio/ledger.jsonl` (reward), learnings log line, rebuilds `studio/policy.md` |
 | `learn stats` / `learn distill` | print the ledger summary / rebuild the policy |

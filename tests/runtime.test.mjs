@@ -88,3 +88,29 @@ test('M.noise is smooth and seeded', () => {
   close(M.noise(3), M.noise(3));
   assert.ok(Math.abs(M.noise(3.001) - M.noise(3)) < 0.01);
 });
+
+test('M.set: 3D keys write one translate3d/rotateX/rotateY transform, plus origin and mask', () => {
+  const el = { style: {} };
+  M.set(el, { x: 10, y: -5, tz: 40, rx: 12, ry: -8, r: 3, s: 2, persp: 900, origin: '50% 100%', mask: 'linear-gradient(#000, transparent)' });
+  assert.equal(el.style.transform, 'perspective(900px) translate3d(10px,-5px,40px) rotateX(12deg) rotateY(-8deg) rotate(3deg) scale(2,2)');
+  assert.equal(el.style.transformOrigin, '50% 100%');
+  assert.equal(el.style.maskImage, 'linear-gradient(#000, transparent)');
+  M.set(el, { x: 1, mask: null });
+  assert.equal(el.style.transform, 'translate(1px,0px) rotate(0deg) scale(1,1)');
+  assert.equal(el.style.maskImage, 'none');
+});
+
+test('K.shake decays to zero, is deterministic and silent outside its hits', () => {
+  const ctx = { M, window: {} };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(new URL('../engine/kit.js', import.meta.url), 'utf8'), ctx);
+  const K = ctx.K;
+  assert.deepEqual({ ...K.shake(1.0, [2]) }, { x: 0, y: 0, r: 0 });
+  assert.deepEqual({ ...K.shake(2.5, [2]) }, { x: 0, y: 0, r: 0 });
+  const a = K.shake(2.05, [2]), b = K.shake(2.05, [2]);
+  assert.deepEqual({ ...a }, { ...b });
+  assert.ok(Math.hypot(a.x, a.y) > 1, 'it moves during the hit');
+  const late = K.shake(2.3, [{ t: 2, amp: 20 }]);
+  assert.ok(Math.hypot(late.x, late.y) < 1, 'and has nearly settled by the end');
+});

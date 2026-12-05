@@ -219,12 +219,21 @@
   /**
    * Apply transform/opacity/filter shorthands in one call.
    * M.set(el, { x, y, s, sx, sy, r, o, blur, w, h, radius, bg, color, clip })
+   * 3D (studio/effects.md): rx, ry = tilt in deg; tz = depth in px (+ toward the viewer); persp = the element's own
+   * perspective in px; origin = transform-origin; mask = any CSS mask for gradient opacity, e.g.
+   * 'linear-gradient(to bottom, #000 60%, transparent)'.
    */
   M.set = (el, v) => {
     el = M.$(el);
     if (!el) return;
     const st = el.style;
-    if ('x' in v || 'y' in v || 's' in v || 'sx' in v || 'sy' in v || 'r' in v || 'z' in v) {
+    if ('rx' in v || 'ry' in v || 'tz' in v || 'persp' in v) {
+      const s = v.s ?? 1;
+      st.transform =
+        (v.persp ? `perspective(${v.persp}px) ` : '') +
+        `translate3d(${v.x || 0}px,${v.y || 0}px,${v.tz || 0}px)` +
+        ` rotateX(${v.rx || 0}deg) rotateY(${v.ry || 0}deg) rotate(${v.r || 0}deg) scale(${(v.sx ?? 1) * s},${(v.sy ?? 1) * s})`;
+    } else if ('x' in v || 'y' in v || 's' in v || 'sx' in v || 'sy' in v || 'r' in v || 'z' in v) {
       const s = v.s ?? 1;
       st.transform =
         `translate(${v.x || 0}px,${v.y || 0}px)` +
@@ -238,6 +247,8 @@
     if ('bg' in v) st.background = v.bg;
     if ('color' in v) st.color = v.color;
     if ('clip' in v) st.clipPath = v.clip;
+    if ('origin' in v) st.transformOrigin = v.origin;
+    if ('mask' in v) { st.maskImage = v.mask || 'none'; st.webkitMaskImage = v.mask || 'none'; }
     if ('vis' in v) st.visibility = v.vis ? 'visible' : 'hidden';
   };
   /**

@@ -5,16 +5,21 @@
 
 | Axis | Score | Evidence (timestamp + what you see) | Fix for next round |
 |---|---|---|---|
-| Hook — first 1.5s earns the next 13 | | | |
+| Hook — the hero acts in frame 1; the first 1.5s earns the next 13 | | | |
 | Art direction — palette/type/texture feel designed, not default | | | |
 | Brand fidelity — real UI, real logo, real colors, real copy | | | |
 | Motion quality — eases, overshoot, follow-through, no linear moves | | | |
-| Rhythm — cuts & hits on beats, varied shot lengths, holds that breathe | | | |
+| Rhythm — cuts & hits on beats, varied shot lengths, chosen pace kept, motion meter PASS | | | |
 | Depth — layering, scale contrast, camera, light/shadow | | | |
-| Clarity — one idea per moment, text readable (≥0.4s/word), story legible sound-off | | | |
+| Clarity — one idea per moment, each beat caused by the last, nothing collides (overlap ✔), legible sound-off | | | |
 | Sound — sync, mix balance, SFX vocabulary consistent, VO intelligible | | | |
 | Ending — logo/CTA lands with weight, final frame holds ≥ 1s | | | |
 
+**Motion meter:** `npm run motion -- projects/<p>` → avg __% · still __% · longest __s (PASS / LOW)
+**Overlap:** `npm run overlap -- projects/<p>` → ✔ / list
+**Continuity:** does something carry across every transition? Any cut to an unrelated layout?
+**Decoration count:** shakes __ (≤ 2) · angled moments __ (2–3) · jiggles __ (≤ 2) · gradient washes __ (0)
+
 **Lowest axis → fix first:**
-**Generic tells spotted (centered gradient title, default fonts, linear tweens, dead holds):**
+**Generic tells spotted (centered gradient title, default fonts, linear tweens, dead holds, block fades, card floating on a plain background, parked camera):**
 **Verdict:** ship / another round

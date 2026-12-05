@@ -37,3 +37,19 @@ skills and brand memory apply automatically. Add the phrase **"go all out"** as 
 
 ### 11. Package a repeatable format
 > Package what we just did as a skill called <name>: it should ask me for the URL, duration and formats, then run this exact pipeline with these hard rules: <rules>.
+
+### 12. Premium product launch film (the strong-brief format)
+> Why it works and what each block is for: `studio/storytelling.md` § 12. Fill every block; keep the Banned list.
+>
+> **Inputs:** <brand name, logo file, real product screens or recordings, voice take (or script), a recorded ~120 BPM track with a drop and a breakdown, SFX from the library>. Defaults if I skip one: <…>.
+>
+> **Direction:** an Apple-keynote product film, one continuous take: every scene is made out of the previous one through a shared element (<the recurring hero object>). Motif: <a counter / clock / status that changes and pays off>. <Palette hexes>, <fonts + weights>. A cursor (or a finger) drives every change with real taps and drags; the camera zooms about the action so each moment fills the frame; shots enter already moving; blur only from motion. Arc: <e.g. chaos → control → clarity → brand>. Real product UI and demo-safe data only. **Banned:** crossfades, particles, glows, lens flares, shake except one earned impact, random tilts, bouncy easing, holds over ~1 s, explainer paragraphs, anything that looks like a template.
+>
+> **Structure:** <length> at <BPM>; one row per beat or per voice line: time · what's on screen · how it becomes the next thing · copy (≤ 4 words) · sound · reason.
+>
+> **Build:** one HTML comp on the Motividio runtime; every style a pure function of t; closed-form springs; `engine/type.js` for letters; recorded SFX placed by measured peaks; `npm run motion` PASS and `npm run overlap` ✔ before review; −14 LUFS.
+>
+> **Start:** show me the beat map and 4 stills (<which moments>) before the full film; never render the final until I've watched the preview.
+
+### 13. Capture a reference's vibe
+> Here's a reference: <url or file>. Run `npm run ref`, then write an effect brief in our words (template in `studio/effects.md` › Writing an effect brief): the vibe, the motion language with rough values, 3–6 signature moves, the look, the arc, and a ≤ 20 s test timeline. Then build the test from the brief alone and show it to me beside the original.

@@ -36,6 +36,13 @@ A genre sets known rules. Pick one in the brief and follow its skeleton unless t
 **Goal:** show range of technique — the subject is the motion itself.
 - 6–8 shots, each a different technique (kinetic type, 3D-ish depth, masks, morphs, data viz, particles done tastefully), unified by palette and music.
 - Accelerating shot lengths into a final logo/name slam.
+- Strongest structure seen (`studio/effects.md` › Reference recipes #1, #3): one-bar chapters at 128 BPM, each handing one object (dot, ball, square) to the next, under a fixed HUD (corner brackets, a decoding "0N — NAME" tag, timecode). End on a word volley and a dive into the last full stop → the mark.
+
+## Problem → answer social film (15–30s)
+**Goal:** the viewer recognises their own pain, then sees it disappear. Sound-off safe.
+- Problem half: crowded, repetitive, pushing outward (echo rows of the same question, a pile of notifications, a counter climbing). Answer half: everything collapses into one ordered thing (one line, one status, one screen). Same pace in both halves.
+- A motif carries it and pays off (Calls today: 4 → 0). Letter swap for the turn ("Where's my order?" → "Here's your order.").
+- `npm run motion` ≥ 12% average; the hero acts in frame 1. Full rules: `studio/storytelling.md`.
 
 ## Explainer / story film (30–120s)
 **Goal:** tell a narrative (founder story, how-it-works, history).

@@ -21,7 +21,8 @@ Extract from the prompt; ask **one** compact question only for what's missing AN
 | References | none (house grammar) |
 | Gates | show brief + beat grid before code, unless user says "just go"/"one shot" |
 
-Read `studio/learnings.md` and `studio/policy.md` now. The policy's **preflight checklist** always applies.
+Read `studio/learnings.md`, `studio/policy.md` and `studio/storytelling.md` (story, hooks, pace, continuity, restraint) now;
+keep `studio/effects.md` (the toolbox, with values) open while writing the beat grid. The policy's **preflight checklist** always applies.
 When the policy says **ACTIVE** (≥ 100 recorded films), its technique policy is in force too: default to
 **Prefer** techniques, don't use **Avoid** techniques unless the brief demands it (say so in the brief), and use the
 **Explore next film** technique once where it fits. Open the best episode for this genre as a starting point.
@@ -34,11 +35,14 @@ If `brands/<b>/brand.md` exists → read it, reuse it. Otherwise run the **brand
 Run the **reference-style** skill → `references/<r>/style-guide.md`. Take grammar, never content.
 
 ## 3. Director's brief
-Fill `projects/<slug>/brief.md` (12 sections). Write the beat sheet as story, then verbatim on-screen text.
+Fill `projects/<slug>/brief.md` (12 sections). Write the beat sheet as story (one sentence, a chain of causes, a motif
+that pays off, the pace per beat), then verbatim on-screen text.
 ✋ Show the user: film in one line, beat sheet, text on screen, look in 3 bullets. (Skip the wait if "just go".)
 
 ## 4. Beat grid
-Write `shotlist.md`: beat grid table (bar.beat, time, shot, state, motion, text, sound), state list for UI films, transitions, format adaptation.
+Write `shotlist.md`: beat grid table (bar.beat, time, shot, what the viewer understands, what carries over, state,
+motion + its reason, text, sound), state list for UI films, transitions (each with its carried object), format adaptation.
+Pick effects from `studio/effects.md` because the story needs them; respect the decoration limits.
 If there is VO: write the script, generate it now (**voiceover** skill), and time the grid to measured line durations.
 Run `npm run score -- projects/<slug> --beats-only` after writing `audio/score.json` (bpm, style, key, drop).
 ✋ Show the beat grid; wait for approval (unless "just go").
@@ -52,12 +56,17 @@ Edit `projects/<slug>/index.html`:
 - Layout in `--u` units; branch layout on `M.portrait` / `M.format` for other aspect ratios.
 - Kit first: `K.caption` for text lines, `K.count` (`ticks`, `cue`) for numbers, `K.endCard` for the logo + store-badge end.
 - 3D: use `engine/stage3d.js` (`stage3d()`, `s.load`, `s.clip`, `s.frame`) instead of hand-rolling a renderer.
+- Every scene inside a world container moved by `K.camera` (2–5% drift per shot; `rx`/`ry` to tilt the world);
+  `M.set` takes `rx ry tz persp origin mask` for depth and gradient opacity; `K.shake` for the one earned impact.
+- Letters move on their own: `<script src="/engine/type.js">` → `TYPE.split/wordsIn/jiggle/fall/rise/board/scramble/line`.
 
 ## 6. Look at it (style frames → motion)
 - `npm run stills -- projects/<slug> --scenes` → Read `out/stills/contact.png` and 2–3 full-size stills.
 - Fix anything generic, off-brand, cramped, unreadable, or broken (missing fonts/images show here).
 - Check motion around transitions: `npm run stills -- projects/<slug> --at 3.8,3.9,4.0,4.1,4.2`.
 - For each extra format: `--format 9x16`.
+- Energy and collisions: `npm run motion -- projects/<slug>` must PASS (`--pace story` for voice-led films with reading
+  time) and `npm run overlap -- projects/<slug>` must print ✔. Give every still stretch it lists a move.
 
 ## 7. Sound
 Run the **score-to-beat** skill: `npm run score -- projects/<slug>` → recorded music edit + recorded SFX from cues + mix.wav

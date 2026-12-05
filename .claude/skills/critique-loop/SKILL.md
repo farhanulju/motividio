@@ -12,6 +12,8 @@ Each round:
    - `npm run stills -- projects/<p> --scenes` → Read 3–5 full-size stills of the key moments.
    - Around each transition: `--at t-0.1,t,t+0.1,t+0.2` to see motion mid-flight (blur, overshoot, overlaps).
    - Check every delivery format (`--format 9x16`) for cropping and safe areas.
+   - Measure: `npm run motion -- projects/<p>` (energy: avg change, % still, longest hold, the still stretches) and
+     `npm run overlap -- projects/<p>` (text on text, covered text). Put both results in the critique.
 2. **Score** with `templates/critique.md` → save `projects/<p>/critique-<n>.md`. Evidence must cite timestamps and what is visible. Be harsh: 8 = a good studio would ship it.
 3. **Fix** the lowest 2–3 axes first, concretely (e.g. "hook: replace fade-in title with per-char slam at 0.2s + thump on 1.1"). Don't touch what scores 9+.
 4. **Re-render** `--fast` (or stills only, if the fix was visual) and go again.
@@ -29,3 +31,6 @@ Common fixes:
 | Flat | foreground/background layers, scale contrast, shadow, camera push |
 | Hard to read | ≥ 0.4s/word, larger text, higher contrast, fewer words |
 | Weak ending | silence 0.3s before logo, thump on downbeat, hold ≥ 1s, URL/CTA |
+| Boring / "PowerPoint" (motion meter LOW) | camera drift in every shot, beats grown out of the last (relay, morph, dive), letters that move, a third of a wall changing per second — `studio/effects.md` |
+| Feels like slides | replace block fades and slides with relays; something carries across every cut; designed full-bleed backdrops |
+| Overdone | count the decoration: shake ≤ 2, angles 2–3, jiggle ≤ 2, no gradient washes; ask "why" of every move |

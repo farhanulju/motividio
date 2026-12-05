@@ -37,7 +37,12 @@
 - Banned for this film: (see studio/motion-rules.md "The look") + film-specific bans
 
 ## 7. Beat sheet
-<!-- Story in beats, not shots: hook → tension/problem → reveal → proof (2–3 features) → payoff → CTA/logo. -->
+<!-- Story in beats, not shots: hook → tension/problem → reveal → proof (2–3 features) → payoff → CTA/logo.
+     Each beat happens *because of* the one before (studio/storytelling.md). -->
+- Story in one sentence (a viewer could retell it): 
+- Shape: many / one / problem → answer / a day over time / skill at speed then slow / showreel chapters
+- Motif that returns and changes (counter, clock, status, hero object) and its payoff value: 
+- Pace: __ s per beat (0.5–1 punchy · 1–1.5 product · 2–4 explainer); motion meter `fast` | `story`
 1. Hook (0–2s): 
 2. 
 3. 

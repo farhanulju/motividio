@@ -204,16 +204,51 @@
   };
 
   /**
-   * Camera on a "world" container: [[t, {x, y, z, r}], ...]
-   * x/y = world point to center on, z = zoom. Gives parallax-free, physically clean moves.
+   * Camera on a "world" container: [[t, {x, y, z, r, rx, ry}], ...]
+   * x/y = world point to center on, z = zoom, r = roll. rx/ry tilt the whole world in 3D around the frame centre
+   * (the parent gets a perspective, default 1600 px, or set persp in a key). Everything in the world moves in
+   * unison: move the lens, never twenty elements by hand (studio/effects.md › Camera).
+   * A held tilt (constant rx/ry, drifting x/y/z) is stateless. Frames *while rx/ry changes* depend slightly on render
+   * order in Chrome (raster scale reuse, verify PSNR ~40–48): keep tilt-ins short, and if verify flags only those
+   * windows, render the final with --workers 1.
    */
   K.camera = (world, t, keys) => {
     world = M.$(world);
     const v = M.keys(t, keys);
     const z = v.z ?? 1;
     world.style.transformOrigin = '0 0';
-    world.style.transform = `translate(${M.W / 2}px,${M.H / 2}px) rotate(${v.r || 0}deg) scale(${z}) translate(${-v.x}px,${-v.y}px)`;
+    const p = world.parentElement;
+    if (v.rx || v.ry) {
+      if (p) { p.style.perspective = (v.persp || 1600) + 'px'; p.style.perspectiveOrigin = '50% 50%'; }
+      world.style.transformStyle = 'preserve-3d';
+      world.style.transform = `translate(${M.W / 2}px,${M.H / 2}px) rotateX(${v.rx || 0}deg) rotateY(${v.ry || 0}deg) rotate(${v.r || 0}deg) scale(${z}) translate(${-v.x}px,${-v.y}px)`;
+    } else {
+      // stateless: undo what a tilted frame set, whichever frame rendered before this one
+      if (p) { p.style.perspective = ''; p.style.perspectiveOrigin = ''; }
+      world.style.transformStyle = '';
+      world.style.transform = `translate(${M.W / 2}px,${M.H / 2}px) rotate(${v.r || 0}deg) scale(${z}) translate(${-v.x}px,${-v.y}px)`;
+    }
     return v;
+  };
+
+  /**
+   * Impact shake (studio/effects.md › Camera). hits: [t0, ...] or [{t, amp, dur}, ...]. Returns {x, y, r} offsets
+   * that decay to zero; apply them to a wrapper around the world: M.set('#shake', K.shake(t, [2.1, 4.6])).
+   * Deterministic: the same t always gives the same offset. At most 2 per film, each with a visible physical cause.
+   */
+  K.shake = (t, hits, { amp = 12, dur = 0.32, freq = 26, roll = 0.8 } = {}) => {
+    let x = 0, y = 0, r = 0;
+    hits.forEach((h, i) => {
+      const obj = typeof h === 'object' && h !== null;
+      const t0 = obj ? h.t : h, a = (obj && h.amp) || amp, d = (obj && h.dur) || dur;
+      const u = t - t0;
+      if (u < 0 || u > d) return;
+      const k = (1 - u / d) ** 2, ph = i * 1.7, w = 2 * Math.PI * freq * u;
+      x += a * k * Math.sin(w + ph);
+      y += a * 0.7 * k * Math.cos(w * 1.13 + ph);
+      r += roll * k * Math.sin(w * 0.9 + ph);
+    });
+    return { x, y, r };
   };
 
   /** per-character text entrance; spans from M.split(). style: 'rise' | 'blur' | 'scale' | 'mask'
