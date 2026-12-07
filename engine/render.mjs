@@ -5,6 +5,17 @@
  *   node engine/render.mjs projects/<name> [--format 16x9|9x16|1x1|4x5|all] [--fps 60]
  *        [--workers 4] [--from 0] [--to <sec>] [--crf 16] [--scale 1] [--fast] [--no-audio]
  *        [--audio path.wav] [--out file.mp4] [--overwrite] [--fresh] [--chunk 2] [--allow-errors]
+ *        [--browsers <n>] [--encoder x264|nvenc] [--cq 17] [--frames png|jpeg-<q>] [--timing] [--no-overlap]
+ *
+ * Speed (studio PC: Ryzen 7 5700X, GTX 1650 Super): frames cost ~60 % capture, the rest is x264 'slow'.
+ *   --browsers     Chromium instances the workers are spread over (default one per 4 workers). One browser
+ *                  draws and reads back every page's frames on one GPU-process thread, so 8 workers in 1 browser
+ *                  wait on each other. Same pixels either way.
+ *   --encoder nvenc  encode chunks on the NVIDIA GPU (h264_nvenc p7, constant quality --cq, default crf + 1)
+ *                  instead of libx264 'slow' on the CPU; ~equal quality at --cq 17 (SSIM vs lossless matched x264 crf 16).
+ *   --frames jpeg-100  capture JPEG instead of PNG: 2–3× cheaper capture, ~1 dB PSNR lower (invisible at 2× zoom).
+ *   An encoder flushes its last frames while its worker already renders the next chunk (--no-overlap turns it off).
+ *   --timing       print where each frame's time went (seek / capture / pipe wait / encoder tail).
  *
  * Frames render in chunks (--chunk seconds, default 2) that N workers pull from a queue. Each chunk
  * is its own H.264 file, written as .part and renamed when complete, then all chunks are joined
@@ -35,16 +46,25 @@ const dir = projectDir(a._[0]);
 const name = path.basename(dir);
 if (!hasBin('ffmpeg')) die('ffmpeg not found on PATH');
 const allowErrors = !!a['allow-errors'];
+const overlap = !a['no-overlap'];
 const rel = (p) => path.relative(process.cwd(), p);
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
 const children = new Set();
 let browser, server, stopping = false;
+// Each Chromium has one GPU process that composites and reads back every page's frames in turn; with many
+// workers in one browser that single thread is the bottleneck. Workers are spread round-robin over --browsers.
+const browsers = [];
+// GeForce drivers allow a limited number of NVENC sessions at once (16 workers failed with "ffmpeg exited 3752568763");
+// encoders wait for a free slot. MOTIVIDIO_NVENC_SESSIONS overrides the cap.
+const nvencSlots = { free: +process.env.MOTIVIDIO_NVENC_SESSIONS || 8, waiting: [] };
+const takeNvenc = () => (nvencSlots.free > 0 ? (nvencSlots.free--, Promise.resolve()) : new Promise((r) => nvencSlots.waiting.push(r)));
+const giveNvenc = () => { const next = nvencSlots.waiting.shift(); if (next) next(); else nvencSlots.free++; };
 
 async function shutdown() {
   stopping = true;
   for (const c of children) c.kill('SIGKILL');
-  if (browser) await browser.close().catch(() => {});
+  await Promise.all(browsers.map((b) => b.close().catch(() => {})));
   if (server) server.close();
 }
 for (const sig of ['SIGINT', 'SIGTERM']) {
@@ -70,6 +90,11 @@ async function main() {
   server = await serve();
   const base = `http://127.0.0.1:${server.address().port}${urlPath(dir)}`;
   browser = await launch();
+  browsers.push(browser);
+  // default: one browser per 4 workers (8 workers in 2 browsers measured ~1.4× faster than in 1; more browsers
+  // didn't help on the studio's 4 GB GPU, and 8 browsers with 16 workers thrashed it)
+  const nBrowsers = Math.max(1, Math.min(+a.browsers || Math.ceil((+a.workers || 4) / 4), +a.workers || 4));
+  for (let i = 1; i < nBrowsers; i++) browsers.push(await launch());
 
   // discover formats; refresh cues; refuse a broken comp before any work is done
   const first = await openComp(browser, base, { format: a.format !== 'all' ? a.format : undefined, fps: a.fps, allowErrors });
@@ -108,9 +133,15 @@ async function renderFormat(format, base, inputs, nFormats) {
   fs.mkdirSync(path.dirname(out), { recursive: true });
 
   const chunkFrames = Math.max(1, Math.round((+a.chunk || 2) * fps));
+  const encoder = a.encoder || 'x264';
+  if (!['x264', 'nvenc'].includes(encoder)) throw new Error(`--encoder must be x264 or nvenc, not ${encoder}`);
+  const framesArg = a.frames || (a.fast ? 'jpeg-92' : 'png');
+  if (!/^(png|jpeg-\d{1,3})$/.test(framesArg)) throw new Error(`--frames must be png or jpeg-<quality>, not ${framesArg}`);
   const settings = {
     format, fps, scale, from, to, chunkFrames, crf: +(a.crf || 16),
-    preset: a.fast ? 'veryfast' : 'slow', frames: a.fast ? 'jpeg-92' : 'png',
+    preset: a.fast ? 'veryfast' : 'slow', frames: framesArg,
+    // absent for x264, so the resume key of a render started before these flags stays valid
+    ...(encoder !== 'x264' ? { encoder, cq: +(a.cq || +(a.crf || 16) + 1) } : {}),
   };
 
   // job dir: finished chunks survive a crash; job.json says which inputs + settings they belong to
@@ -148,8 +179,17 @@ async function renderFormat(format, base, inputs, nFormats) {
     if (n > 0 && (done % 15 === 0 || done === total)) process.stdout.write(`\r  ${done}/${total} frames  ${((done / total) * 100).toFixed(0)}%   `);
   };
 
-  await Promise.all(Array.from({ length: workers }, () => worker(queue, base, format, comp, fps, settings, prog)));
+  const timing = { frames: 0, seek: 0, capture: 0, write: 0, encodeTail: 0, chunks: 0 };
+  const tWork = Date.now();
+  await Promise.all(Array.from({ length: workers }, (_, i) => worker(queue, base, format, comp, fps, settings, prog, timing, browsers[i % browsers.length])));
   process.stdout.write('\n');
+  if (a.timing && timing.frames) {
+    const ms = (x) => (x / timing.frames).toFixed(1);
+    const wall = (Date.now() - tWork) / 1000;
+    console.log(`  timing: ${timing.frames} frames in ${wall.toFixed(1)}s = ${(timing.frames / wall).toFixed(1)} fps overall; ` +
+      `per frame per worker: seek ${ms(timing.seek)} ms, capture ${ms(timing.capture)} ms, pipe wait ${ms(timing.write)} ms; ` +
+      `encoder tail after last frame ${(timing.encodeTail / Math.max(1, timing.chunks)).toFixed(0)} ms/chunk`);
+  }
 
   // join chunks losslessly, then mux audio
   const list = path.join(job, 'list.txt');
@@ -200,15 +240,17 @@ async function renderFormat(format, base, inputs, nFormats) {
 }
 
 /** one browser page rendering chunks from the shared queue; reopens a crashed page and retries */
-async function worker(queue, base, format, comp, fps, settings, prog) {
-  let pg = null, errors = null;
+async function worker(queue, base, format, comp, fps, settings, prog, timing, br) {
+  let pg = null, errors = null, flushing = null; // flushing: the previous chunk's encoder, still finishing
   try {
     while (queue.length && !stopping) {
       const chunk = queue.shift();
       for (let attempt = 1; ; attempt++) {
         try {
-          if (!pg) ({ page: pg, errors } = await openComp(browser, base, { format, fps: a.fps, scale: a.scale, probe: comp, allowErrors }));
-          await renderChunk(pg, errors, chunk, fps, settings, prog);
+          if (!pg) ({ page: pg, errors } = await openComp(br, base, { format, fps: a.fps, scale: a.scale, probe: comp, allowErrors }));
+          const finish = await renderChunk(pg, errors, chunk, fps, settings, prog, timing);
+          if (flushing) await flushing; // at most one encoder flushing per worker
+          flushing = finish;
           break;
         } catch (e) {
           const retryable = !e.fatal && !e.problems && /closed|crash|Timeout|ffmpeg|EPIPE/i.test(e.message);
@@ -219,24 +261,48 @@ async function worker(queue, base, format, comp, fps, settings, prog) {
         }
       }
     }
+    if (flushing) await flushing;
+  } catch (e) {
+    e.resumable = true; stopping = true;
+    throw e;
   } finally {
     await pg?.close().catch(() => {});
   }
 }
 
-async function renderChunk(pg, errors, { s, e, file }, fps, settings, prog) {
+/**
+ * video codec args for one chunk. x264 (default): CPU, --crf. nvenc: the NVIDIA GPU's encoder chip, constant
+ * quality --cq (default crf + 1: SSIM vs lossless matched x264 crf 16); frees the CPU for Chromium and PNG decoding.
+ */
+function codecArgs(settings) {
+  if (settings.encoder === 'nvenc') {
+    return ['-c:v', 'h264_nvenc', '-preset', a.fast ? 'p4' : 'p7', '-tune', 'hq', '-profile:v', 'high',
+      '-rc', 'vbr', '-cq', String(settings.cq), '-b:v', '0', '-maxrate', '80M', '-bufsize', '160M',
+      '-spatial-aq', '1', '-temporal-aq', '1', '-aq-strength', '8', '-rc-lookahead', '32',
+      '-bf', '3', '-b_ref_mode', 'middle'];
+  }
+  return ['-c:v', 'libx264', '-preset', settings.preset, '-crf', String(settings.crf)];
+}
+
+async function renderChunk(pg, errors, { s, e, file }, fps, settings, prog, timing) {
   const part = file.replace(/\.mp4$/, '.part');
+  const nvenc = settings.encoder === 'nvenc';
+  if (nvenc) await takeNvenc();
   const ff = spawn('ffmpeg', [
     '-y', '-loglevel', 'error',
     '-f', 'image2pipe', '-framerate', String(fps), '-i', '-',
-    '-c:v', 'libx264', '-preset', settings.preset, '-crf', String(settings.crf),
+    ...codecArgs(settings),
     '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
     '-r', String(fps), '-f', 'mp4', part,
   ], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const jpeg = settings.frames.startsWith('jpeg') ? +settings.frames.split('-')[1] : 0;
   children.add(ff);
   const closed = new Promise((res, rej) => {
     ff.on('error', rej);
-    ff.on('close', (c) => { children.delete(ff); c === 0 ? res() : rej(new Error(`ffmpeg exited ${c}`)); });
+    let released = false;
+    const release = () => { if (nvenc && !released) { released = true; giveNvenc(); } };
+    ff.on('error', release);
+    ff.on('close', (c) => { release(); children.delete(ff); c === 0 ? res() : rej(new Error(`ffmpeg exited ${c}`)); });
   });
   closed.catch(() => {});
   ff.stdin.on('error', () => {}); // EPIPE when ffmpeg dies — surfaced through `closed`
@@ -244,16 +310,31 @@ async function renderChunk(pg, errors, { s, e, file }, fps, settings, prog) {
   try {
     for (; f < e; f++) {
       if (stopping) throw Object.assign(new Error('stopped'), { fatal: true });
+      const t0 = performance.now();
       await pg.evaluate((t) => window.__seek(t), f / fps);
       if (errors.length && !allowErrors) throw Object.assign(new Error(errors[0].detail), { fatal: true });
-      const buf = await capture(pg, { type: settings.frames === 'png' ? 'png' : 'jpeg', quality: 92 });
+      const t1 = performance.now();
+      const buf = await capture(pg, jpeg ? { type: 'jpeg', quality: jpeg } : { type: 'png' });
+      const t2 = performance.now();
       if (!ff.stdin.write(buf)) await Promise.race([new Promise((r) => ff.stdin.once('drain', r)), closed]);
+      const t3 = performance.now();
+      timing.frames++; timing.seek += t1 - t0; timing.capture += t2 - t1; timing.write += t3 - t2;
       n++;
       prog(1);
     }
+    const t4 = performance.now();
     ff.stdin.end();
-    await closed;
-    fs.renameSync(part, file);
+    const finish = closed.then(() => {
+      timing.encodeTail += performance.now() - t4; timing.chunks++;
+      fs.renameSync(part, file);
+    }, (err) => {
+      fs.rmSync(part, { force: true });
+      throw Object.assign(err, { fatal: true });
+    });
+    // the encoder flushes its last frames on its own while this page already renders the next chunk
+    finish.catch(() => {}); // awaited by the worker later; don't let Node call it unhandled meanwhile
+    if (overlap) return finish;
+    await finish;
   } catch (err) {
     prog(-n);
     ff.kill('SIGKILL');

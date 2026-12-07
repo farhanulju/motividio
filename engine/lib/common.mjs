@@ -92,7 +92,8 @@ export async function launch() {
   const gpuEnv = process.env.MOTIVIDIO_GPU;
   const useGpu = gpuEnv === '1' || (gpuEnv !== '0' && process.platform === 'win32');
   const gpu = useGpu ? ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] : [];
-  return chromium.launch({ args: ['--disable-web-security', '--autoplay-policy=no-user-gesture-required', '--font-render-hinting=none', ...gpu] });
+  const extra = (process.env.MOTIVIDIO_CHROME_ARGS || '').split(/\s+/).filter(Boolean); // for experiments
+  return chromium.launch({ args: ['--disable-web-security', '--autoplay-policy=no-user-gesture-required', '--font-render-hinting=none', ...gpu, ...extra] });
 }
 
 /** A composition that can't render correctly: missing assets/fonts, page errors. Message lists every problem. */
