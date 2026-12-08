@@ -65,13 +65,18 @@ export function recordedCues(cues, { lib = loadLibrary(), overrides = {}, audioD
   return { cues: out, dropped };
 }
 
-/** score.json → music: { file, segments: [{ t, from, dur, gain, fadeIn, fadeOut }] } (or one segment: { file, from, gain }) */
+/** score.json → music: { file, segments: [{ t, from, dur, gain, fadeIn, fadeOut, file? }] } (or one segment: { file, from, gain }).
+ *  A segment's own `file` overrides music.file, so one film can move between pieces of music. */
 export function musicCues(music, duration, audioDir) {
   const file = resolveFile(music.file, audioDir);
   if (!fs.existsSync(file)) throw new Error(`music file missing: ${file}`);
   const segs = music.segments?.length ? music.segments
     : [{ t: 0, from: music.from || 0, dur: duration, gain: music.gain ?? 1, fadeIn: music.fadeIn ?? 0.05, fadeOut: music.fadeOut ?? 1 }];
-  return segs.map((s) => ({ type: 'sample', file, t: s.t || 0, from: s.from || 0, dur: s.dur ?? duration - (s.t || 0), gain: s.gain ?? 1, fadeIn: s.fadeIn ?? 0.05, fadeOut: s.fadeOut ?? 0.3 }));
+  return segs.map((s) => {
+    const f = s.file ? resolveFile(s.file, audioDir) : file;
+    if (!fs.existsSync(f)) throw new Error(`music file missing: ${f}`);
+    return { type: 'sample', file: f, t: s.t || 0, from: s.from || 0, dur: s.dur ?? duration - (s.t || 0), gain: s.gain ?? 1, fadeIn: s.fadeIn ?? 0.05, fadeOut: s.fadeOut ?? 0.3 };
+  });
 }
 
 /** decode to mono 48k float and find the loudest point in the first 4s (the transient a cue should land on) */

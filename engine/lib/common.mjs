@@ -118,7 +118,9 @@ export async function openComp(browser, base, { format, fps, scale = 1, probe, a
   // the stage is a fixed-size absolute box in render mode, so one load is enough:
   // open at the probe size (or a guess), learn the comp size, then resize the viewport in place.
   const guess = probe || { width: 1920, height: 1080 };
-  const page = await browser.newPage({ viewport: { width: guess.width, height: guess.height }, deviceScaleFactor: +scale });
+  // a device scale under 1 makes Chromium capture a zoomed crop, not a smaller frame: render.mjs downscales
+  // those in ffmpeg instead, so the page only ever gets 1 or more (supersampling)
+  const page = await browser.newPage({ viewport: { width: guess.width, height: guess.height }, deviceScaleFactor: Math.max(1, +scale || 1) });
   const errors = watchErrors(page);
   page.setDefaultTimeout(600000);
   await page.goto(`${base}?${q}`, { waitUntil: 'load', timeout: 600000 });
@@ -172,6 +174,9 @@ function watchErrors(page) {
   });
   // fetch/xhr failures are left to the page (M.loadBeats falls back on purpose); asset loads must succeed
   page.on('requestfailed', (r) => {
+    // a <video> seek cancels its open range request (ERR_ABORTED) and asks again; a real media failure
+    // still fails the frame through M.video's 'error' listener
+    if (r.resourceType() === 'media' && r.failure()?.errorText === 'net::ERR_ABORTED') return;
     if (ASSET_TYPES.has(r.resourceType())) errors.push({ kind: 'request', detail: `${r.resourceType()} ${r.url()} — ${r.failure()?.errorText}` });
   });
   page.on('response', (r) => {

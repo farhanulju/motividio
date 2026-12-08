@@ -291,6 +291,7 @@ async function renderChunk(pg, errors, { s, e, file }, fps, settings, prog, timi
   const ff = spawn('ffmpeg', [
     '-y', '-loglevel', 'error',
     '-f', 'image2pipe', '-framerate', String(fps), '-i', '-',
+    ...(settings.scale < 1 ? ['-vf', `scale=trunc(iw*${settings.scale}/2)*2:trunc(ih*${settings.scale}/2)*2:flags=lanczos`] : []),
     ...codecArgs(settings),
     '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
     '-r', String(fps), '-f', 'mp4', part,
